@@ -1,0 +1,105 @@
+import { useEffect, useState } from "react";
+import { useSelector } from "react-redux";
+import api from "../utils/api";
+import { Edit, User2 } from "lucide-react";
+import VideoGrid from "../components/videoComponents/VideoGrid";
+import EditProfileModal from "../components/UserComponents/EditProfileModal";
+import { NavLink } from "react-router-dom";
+
+const You = () => {
+
+    const isLoggedIn = useSelector((state: any) => state.auth.isLoggedIn);
+
+    const userId = useSelector((state: any) => state.auth.id);
+
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    const [videos, setVideos] = useState([]);
+
+    const fetchVideos = async () => {
+        setLoading(true);
+        setError(null);
+
+        try {
+            const res = await api.get(`/watch/history`);
+            setVideos(res.data);
+        } catch (err) {
+            console.error("Failed to fetch watch history", err);
+            setError("Could not load watch history");
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const [showUpdateProfileModal, setShowUpdateProfileModal] = useState(false);
+
+    const auth = useSelector((state: any) => state.auth);
+
+    useEffect(() => {
+        fetchVideos();
+    }, [auth?.id]);
+
+    return (
+        <main className="px-6 pt-4 pb-10 mx-auto">
+            {isLoggedIn ?
+                <>
+                    <section className="flex flex-row justify-between items-start border border-zinc-700 backdrop-blur-sm bg-white/5 rounded-xl p-2">
+                        <div className="w-full flex flex-row p-2 gap-2">
+                            <div className="w-14 md:w-36 h-14 md:h-36 object-cover aspect-square rounded-full overflow-hidden bg-zinc-700">
+                                {auth?.channelPictureUrl ? <img className="rounded-full object-cover overflow-hidden" src={auth?.channelPictureUrl} alt="Profile Pic" />
+                                    :
+                                    <User2 className="w-full h-full bg-gradient-to-br from-[#ff8566] to-[#b870db] text-black p-4" />
+                                }
+                            </div>
+                            <div className="p-2 flex flex-col gap-2">
+                                <div className="font-bold text-lg md:text-4xl  text-zinc-300">{auth?.name}</div>
+                                <div className="text-sm flex flex-col md:flex-row gap-2  text-zinc-400">
+                                    <span >{auth?.emailId}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+                    <section className="">
+                        <div className="flex items-center gap-4 my-4">
+                            <h2 className="text-zinc-200 text-2xl font-semibold">
+                                Watch History
+                            </h2>
+                            <div className="flex-1 h-px bg-zinc-800" />
+                        </div>
+                        <VideoGrid grid="main" videos={videos} />
+                    </section>
+                    {
+                        showUpdateProfileModal && (
+                            <EditProfileModal onClose={() => setShowUpdateProfileModal(false)} />
+                        )
+                    }
+                </>
+                :
+                <div className="px-4 py-4 flex flex-col items-center justify-center gap-3 max-w-lg mx-auto mt-20 bg-zinc-900/70 border border-zinc-800 rounded-lg">
+                    <div className="text-sm text-zinc-400 leading-snug">
+                        Sign in to follow creators, upload videos, and personalize your feed.
+                    </div>
+
+                    <NavLink
+                        to="/accounts"
+                        className="w-full text-center py-2 rounded-lg font-medium
+               bg-gradient-to-br from-[#ff8566] to-[#b870db]
+               text-black hover:opacity-90 transition"
+                    >
+                        Sign in
+                    </NavLink>
+
+                    <NavLink
+                        to="/explore"
+                        className="w-full text-center py-2 rounded-lg text-sm
+               text-zinc-300 hover:bg-zinc-800 transition"
+                    >
+                        Explore without signing in
+                    </NavLink>
+                </div>
+            }
+        </main>
+    )
+}
+export default You;
