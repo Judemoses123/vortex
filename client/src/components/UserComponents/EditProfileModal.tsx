@@ -3,6 +3,7 @@ import { X, Camera } from "lucide-react";
 import api from "../../utils/api";
 import { useDispatch, useSelector } from "react-redux";
 import { login } from "../../store/Reducers/AuthReducer";
+import { toast } from "sonner";
 
 interface EditProfileModalProps {
     onClose: () => void;
@@ -42,8 +43,10 @@ const EditProfileModal: FC<EditProfileModalProps> = ({
             }
 
             const res = await api.put("/auth/me", formData);
+            toast.success("Profile updated successfully!");
             if (res.status === 200) {
-                dispatch(login(res.data));
+                const response = await api.get("/auth/me");
+                dispatch(login(response.data));
             }
             onUpdated?.();
             onClose();
@@ -79,7 +82,7 @@ const EditProfileModal: FC<EditProfileModalProps> = ({
                             onClick={() => fileInputRef.current?.click()}
                         >
                             <img
-                                src={avatarPreview}
+                                src={avatarPreview || "/image/placeholder.png"}
                                 alt="avatar"
                                 className="w-full h-full object-cover"
                             />

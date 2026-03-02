@@ -1,6 +1,7 @@
 import { createAsyncThunk } from "@reduxjs/toolkit";
 import { login } from "../Reducers/AuthReducer";
 import api from "../../utils/api";
+import { toast } from "sonner";
 
 type loginData = {
     emailId: string,
@@ -16,14 +17,16 @@ const loginAsync = createAsyncThunk<boolean, loginData>(
 
             if (response.status == 200 || response.status == 201) {
                 dispatch(login(response.data));
+                toast.success("Logged in successfully!");
                 return true;
             }
             else {
+                toast.error(response.data?.message || "Login failed. Please check your credentials.");
                 return false;
             }
         }
         catch (error) {
-            console.log("Login Async Failed");
+            toast.error("Login failed. Please check your credentials.");
             return false;
         }
     }

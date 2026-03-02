@@ -14,18 +14,20 @@ const UploadDescriptionEditor: React.FC<UploadDescriptionEditorProps> = ({ onCon
 
     const handleChange = (value: string) => {
         setHtmlValue(value);
-        onContentChange(convertToMarkdown()); // Call the callback function
-    };
 
-    const convertToMarkdown = () => {
-        return turndownService.turndown(htmlValue);
+        const markdown = turndownService.turndown(value);
+        onContentChange(markdown);
     };
 
     return (
         <div className="container rounded-md border border-gray-300">
-            <ReactQuill className="border-none" placeholder="Description..." value={htmlValue} onChange={handleChange} theme="snow"/>
-            {/* <h3>Markdown Output:</h3>
-            <pre>{convertToMarkdown()}</pre>  */}
+            <ReactQuill
+                className="border-none text-gray-300"
+                placeholder="Description..."
+                value={htmlValue}
+                onChange={handleChange}
+                theme="snow"
+            />
         </div>
     );
 };

@@ -93,7 +93,7 @@ const ContinueWatchingRow: FC<Props> = ({ videos }) => {
                     {videos.map(video => (
                         <div
                             key={video.videoId}
-                            className="min-w-[66%] md:min-w-[33%]"
+                            className="w-[60vw] md:w-[30vw] flex-shrink-0"
                         >
                             <VideoCard
                                 video={video}

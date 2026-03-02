@@ -9,8 +9,7 @@ import {
 
 const navItems = [
     { label: "Home", to: "/", icon: Home },
-    { label: "Shorts", to: "/shorts", icon: Sparkles },
-    { label: "Following", to: "/following", icon: Users2 },
+    // { label: "Following", to: "/following", icon: Users2 },
     { label: "You", to: "/you", icon: Library },
 ];
 
@@ -32,9 +31,9 @@ const Sidebar = (props: any) => {
         "
             >
                 {/* Menu */}
-                <div className="p-3 rounded-xl hover:bg-zinc-800 cursor-pointer text-zinc-300">
-                    <Menu size={20} />
-                </div>
+                <NavLink to={"/"} className="bg-gradient-to-br from-[#ff8566]  to-[#b870db] rounded-xl h-10 w-10 flex items-center justify-center hover:rotate-180 transition-transform duration-300">
+                    <span className="font-bold">V</span>
+                </NavLink>
 
                 {/* Nav */}
                 <nav className="flex flex-col gap-2 w-full px-2">

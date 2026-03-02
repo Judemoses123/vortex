@@ -1,5 +1,5 @@
 import { FC, useEffect, useRef, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";  // ← Add useNavigate for redirects
 import Navbar from "../components/navigation/Navbar";
 import TagsSection from "../components/selectionComponents/TagsSection";
 import VideoGrid from "../components/videoComponents/VideoGrid";
@@ -9,6 +9,8 @@ import api from "../utils/api";
 import VideoPlayer from "../components/videoComponents/VideoPlayer";
 import { Clock, Eye, Menu, MoreHorizontal, MoreVertical, Share, Share2, ThumbsDown, ThumbsUp } from "lucide-react";
 import { Link } from "react-router-dom";
+import { toast } from "sonner";
+import { motion } from "framer-motion";
 
 /* ===============================
    Types
@@ -41,10 +43,13 @@ type FetchStatus = "idle" | "loading" | "success" | "error";
 
 const Watch: FC = () => {
   const { videoId } = useParams<{ videoId: string }>();
+  const navigate = useNavigate();  // ← For redirecting to login
 
   const [video, setVideo] = useState<WatchVideo | null>(null);
   const [status, setStatus] = useState<FetchStatus>("idle");
   const [error, setError] = useState<string | null>(null);
+  const [privateRequiresLogin, setPrivateRequiresLogin] = useState(false);  // ← New: for 401 private
+  const [unauthorized, setUnauthorized] = useState(false);  // ← New: for 403 not owner
   const [showDescription, setShowDescription] = useState(false);
   const [resumeAt, setResumeAt] = useState<number | null>(null);
 
@@ -60,6 +65,8 @@ const Watch: FC = () => {
 
   const playerRef = useRef<HTMLVideoElement | null>(null);
 
+  const clipboard = navigator.clipboard;
+
   /* ===============================
      Fetch watch data
      =============================== */
@@ -67,21 +74,41 @@ const Watch: FC = () => {
   const fetchWatchData = async (videoId: string) => {
     setStatus("loading");
     setError(null);
+    setPrivateRequiresLogin(false);
+    setUnauthorized(false);
 
     try {
-      const res = await api.get(`/watch/${videoId}`);
+      const token = localStorage.getItem("token");  // ← Get token from storage (adjust key if different)
+
+      const res = await api.get(`/watch/${videoId}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},  // ← Send token if logged in
+      });
       setVideo(res.data);
       setStatus("success");
-    } catch (err) {
+    } catch (err: any) {
       console.error("Failed to load video", err);
-      setError("Could not load video");
-      setStatus("error");
+
+      // Handle specific errors from backend
+      if (err.response?.status === 401) {
+        setPrivateRequiresLogin(true);  // "its private, sign in to watch"
+        setStatus("error");
+      } else if (err.response?.status === 403) {
+        setUnauthorized(true);  // "youre not authorized to watch this"
+        setStatus("error");
+      } else {
+        setError(err.response?.data?.message || "Could not load video");
+        setStatus("error");
+      }
     }
   };
 
   const resumeWatch = async (videoId: string) => {
     try {
-      const res = await api.post(`/watch/${videoId}/resume`);
+      const token = localStorage.getItem("token");  // ← Send token here too
+
+      const res = await api.post(`/watch/${videoId}/resume`, {}, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       const { sessionId, lastWatchedSecond } = res.data;
 
       setSessionId(sessionId);
@@ -136,7 +163,7 @@ const Watch: FC = () => {
       if (!tag || tag === "All") {
         res = await api.get(`/recommendations/${videoId}`);
       } else {
-        res = await api.get("/videos", {
+        res = await api.get("/recommendations", {
           params: {
             tags: tag,
             exclude: videoId,
@@ -153,19 +180,24 @@ const Watch: FC = () => {
 
 
   const timeSince = (date: string) => {
-    const seconds = Math.floor((Date.now() - new Date(date).getTime()) / 1000);
+    const timestamp = date?.endsWith("Z") ? date : date + "Z";
+
+    const seconds = Math.floor(
+      (Date.now() - new Date(timestamp).getTime()) / 1000
+    );
 
     const intervals = [
       { label: "year", seconds: 31536000 },
       { label: "month", seconds: 2592000 },
       { label: "day", seconds: 86400 },
       { label: "hour", seconds: 3600 },
-      { label: "minute", seconds: 60 }
+      { label: "minute", seconds: 60 },
     ];
 
     for (const i of intervals) {
       const count = Math.floor(seconds / i.seconds);
-      if (count >= 1) return `${count} ${i.label}${count > 1 ? "s" : ""} ago`;
+      if (count >= 1)
+        return `${count} ${i.label}${count > 1 ? "s" : ""} ago`;
     }
 
     return "just now";
@@ -201,40 +233,60 @@ const Watch: FC = () => {
     setSelectedTag("All");
   }, [videoId]);
 
-
-
-
-  /* ===============================
-     UI States
-     =============================== */
-
   if (status === "loading") {
     return (
       <div className="w-screen h-screen flex items-center justify-center">
-        <span className="text-lg font-semibold">Loading video…</span>
+        <span className="text-lg font-semibold text-gray-500">Loading video…</span>
       </div>
     );
   }
 
   if (status === "error") {
     return (
-      <div className="w-screen h-screen flex items-center justify-center text-red-500">
-        {error}
+      <div className="w-screen h-screen flex flex-col items-center justify-center text-center gap-4 p-4">
+        {/* Custom UI for private requiring login */}
+        {privateRequiresLogin && (
+          <>
+            <h2 className="text-2xl font-bold text-zinc-300">This video is private</h2>
+            <p className="text-zinc-500">Sign in to watch it.</p>
+            <button
+              onClick={() => navigate(`/accounts?redirect=/watch/${videoId}`)}  // ← Redirect with resume
+              className="px-6 py-2 rounded-xl bg-gradient-to-br from-[#ff8566] to-[#b870db] text-black font-semibold"
+            >
+              Sign In
+            </button>
+          </>
+        )}
+
+        {/* Custom UI for unauthorized (not owner) */}
+        {unauthorized && (
+          <>
+            <h2 className="text-2xl font-bold text-zinc-300">Access Denied</h2>
+            <p className="text-zinc-500">You are not authorized to watch this video.</p>
+            <button
+              onClick={() => navigate('/')}  // ← Go home or browse
+              className="px-6 py-2 rounded-xl bg-zinc-800 text-zinc-300"
+            >
+              Browse Other Videos
+            </button>
+          </>
+        )}
+
+        {/* Generic fallback error */}
+        {!privateRequiresLogin && !unauthorized && (
+          <p className="text-red-500">{error}</p>
+        )}
       </div>
     );
   }
 
   if (!video) return 'LOADING...';
 
-  /* ===============================
-     Render
-     =============================== */
-
   return (
 
     <main className="flex flex-row w-full max-[640px]:flex-col">
       {/* ================= VIDEO COLUMN ================= */}
-      <div className="p-4 w-full">
+      <div className="p-4 w-full md:w-2/3">
         {/* Player */}
         <div className="w-full aspect-video rounded-lg overflow-hidden">
           <VideoPlayer
@@ -260,6 +312,7 @@ const Watch: FC = () => {
                 setSessionId(null);
               }
             }}
+            upNext={recommendations.length > 0 && recommendations[0]}
           />
 
 
@@ -282,7 +335,7 @@ const Watch: FC = () => {
               </div>
             </div>
             <div className="flex flex-row gap-2 items-stretch w-full md:w-auto justify-between">
-              <button className="px-4 py-1.5 rounded-xl bg-zinc-800 flex flex-row gap-2 items-center justify-center text-zinc-300 flex-grow">
+              {/* <button className="px-4 py-1.5 rounded-xl bg-zinc-800 flex flex-row gap-2 items-center justify-center text-zinc-300 flex-grow">
                 <ThumbsUp size={16} />
                 <span>
                   {video?.likeCount}
@@ -290,51 +343,98 @@ const Watch: FC = () => {
               </button>
               <button className="px-4 py-1.5 rounded-xl bg-zinc-800 flex flex-row gap-2 items-center justify-center text-zinc-300 flex-grow">
                 <ThumbsDown size={16} />
-              </button>
-              <button className="px-4 py-1.5 rounded-xl bg-zinc-800 flex flex-row gap-2 items-center justify-center text-zinc-300 flex-grow">
+              </button> */}
+              <button onClick={() => {
+                clipboard.writeText(window.location.href);
+                toast.success("Video URL copied to clipboard!");
+              }} className="px-4 py-1.5 rounded-xl bg-zinc-800 flex flex-row gap-2 items-center justify-center text-zinc-300 flex-grow">
                 <Share2 size={16} />
                 <span>Share</span>
               </button>
-              <button className="px-4 py-1.5 rounded-xl bg-zinc-800 flex flex-row gap-2 items-center justify-center text-zinc-300 flex-grow">
+              {/* <button className="px-4 py-1.5 rounded-xl bg-zinc-800 flex flex-row gap-2 items-center justify-center text-zinc-300 flex-grow">
                 <MoreVertical size={16} />
-              </button>
+              </button> */}
             </div>
           </div>
           <div className="flex flex-row gap-4 items-center border border-zinc-700 rounded-xl p-4 backdrop-blur-lg bg-white/5">
             <Link to={`/profile/${video.userId}`} className="flex flex-row gap-4 items-center">
               <img
-                src={video.channelPictureUrl}
+                src={video.channelPictureUrl || "/image/placeholder.png"}
                 className="w-12 h-12 rounded-full object-cover"
                 alt="channel"
               />
               <div className="flex flex-col">
                 <span className="font-bold text-zinc-300">{video.channelName}</span>
-                <span className="text-sm text-zinc-500">
+                {/* <span className="text-sm text-zinc-500">
                   {video?.channelFollowers} Followers
-                </span>
+                </span> */}
               </div></Link>
 
-            <button className="ml-auto px-4 py-2 rounded-xl bg-gradient-to-br from-[#ff8566] via-[#ff8566] to-[#b870db] text-black font-semibold text-sm">
+            {/* <button className="ml-auto px-4 py-2 rounded-xl bg-gradient-to-br from-[#ff8566] via-[#ff8566] to-[#b870db] text-black font-semibold text-sm">
               Follow
-            </button>
+            </button> */}
           </div>
         </div>
 
         {/* Description */}
-        <div
-          className={` border border-zinc-700 text-zinc-400 rounded-xl backdrop-blur-lg bg-white/5 relative 
-            }`}
-        >
-          <div className={`flex flex-row p-4 ${showDescription ? "" : "max-h-40 overflow-hidden"}`}>
+        <div className="group relative border border-zinc-800 rounded-2xl backdrop-blur-md bg-zinc-900/30 overflow-hidden transition-all duration-300 hover:border-zinc-700">
+          <div
+            className={`px-5 pt-5 pb-2 transition-all duration-500 ease-in-out ${showDescription ? "max-h-[2000px]" : "max-h-32"
+              } overflow-hidden relative`}
+          >
+            {video.description ? (
+              <ReactMarkdown
+                className="text-zinc-300 text-sm leading-relaxed break-words"
+                components={{
+                  // Custom Link Styling
+                  a: ({ node, ...props }) => (
+                    <a
+                      {...props}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[#ff8566] font-medium hover:underline transition-all"
+                    />
+                  ),
+                  // Clean Header Styling
+                  h1: ({ node, ...props }) => <h1 {...props} className="text-lg font-bold text-zinc-100 mt-4 mb-2" />,
+                  h2: ({ node, ...props }) => <h2 {...props} className="text-md font-semibold text-zinc-100 mt-3 mb-1" />,
+                  // Better Code Blocks
+                  code: ({ node, inline, children, ...props }: any) => (
+                    inline
+                      ? <code {...props} className="bg-zinc-800 px-1.5 py-0.5 rounded text-zinc-200 text-xs">{children}</code>
+                      : <code {...props} className="block bg-zinc-950 p-3 rounded-lg border border-zinc-800 my-2 text-zinc-300 overflow-x-auto">{children}</code>
+                  ),
+                  // Fix Line Breaks
+                  p: ({ node, ...props }) => <p {...props} className="mb-3 last:mb-0" />,
+                  ul: ({ node, ...props }) => <ul {...props} className="list-disc ml-5 mb-3 space-y-1" />,
+                }}
+              >
+                {video.description}
+              </ReactMarkdown>
+            ) : (
+              <p className="text-zinc-600 italic text-sm py-2">No description provided for this video.</p>
+            )}
 
-            <ReactMarkdown>{video.description}</ReactMarkdown>
+            {/* The Gradient Fade Out for "Show More" */}
+            {!showDescription && video.description && (
+              <div className="absolute bottom-0 left-0 w-full h-16 bg-gradient-to-t from-zinc-900/90 to-transparent pointer-events-none" />
+            )}
           </div>
 
           <button
             onClick={() => setShowDescription((v) => !v)}
-            className="font-semibold text-sm w-full bg-zinc-800 px-4 py-2 rounded-b-xl hover:bg-zinc-700 transition-colors"
+            className="relative flex items-center justify-center gap-2 w-full py-3 text-xs font-bold uppercase tracking-widest text-zinc-400 bg-zinc-900/50 hover:bg-zinc-800 hover:text-zinc-200 transition-all border-t border-zinc-800/50"
           >
-            {showDescription ? "Show Less" : "Show More"}
+            <span className="relative z-10">
+              {showDescription ? "Read Less" : "Read Full Description"}
+            </span>
+            {/* Subtle icon indicator */}
+            <motion.span
+              animate={{ rotate: showDescription ? 180 : 0 }}
+              className="inline-block"
+            >
+              ↓
+            </motion.span>
           </button>
         </div>
       </div>

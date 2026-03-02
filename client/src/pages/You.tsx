@@ -45,12 +45,9 @@ const You = () => {
             {isLoggedIn ?
                 <>
                     <section className="flex flex-row justify-between items-start border border-zinc-700 backdrop-blur-sm bg-white/5 rounded-xl p-2">
-                        <div className="w-full flex flex-row p-2 gap-2">
+                        <div className="w-full flex flex-row items-center md:items-start p-2 gap-2">
                             <div className="w-14 md:w-36 h-14 md:h-36 object-cover aspect-square rounded-full overflow-hidden bg-zinc-700">
-                                {auth?.channelPictureUrl ? <img className="rounded-full object-cover overflow-hidden" src={auth?.channelPictureUrl} alt="Profile Pic" />
-                                    :
-                                    <User2 className="w-full h-full bg-gradient-to-br from-[#ff8566] to-[#b870db] text-black p-4" />
-                                }
+                                <img className="rounded-full object-cover overflow-hidden h-full w-full" src={auth?.channelPictureUrl || "/image/placeholder.png"} alt="Profile Pic" />
                             </div>
                             <div className="p-2 flex flex-col gap-2">
                                 <div className="font-bold text-lg md:text-4xl  text-zinc-300">{auth?.name}</div>
@@ -78,7 +75,7 @@ const You = () => {
                 :
                 <div className="px-4 py-4 flex flex-col items-center justify-center gap-3 max-w-lg mx-auto mt-20 bg-zinc-900/70 border border-zinc-800 rounded-lg">
                     <div className="text-sm text-zinc-400 leading-snug">
-                        Sign in to follow creators, upload videos, and personalize your feed.
+                        Sign in to upload videos, and personalize your feed.
                     </div>
 
                     <NavLink
@@ -91,7 +88,7 @@ const You = () => {
                     </NavLink>
 
                     <NavLink
-                        to="/explore"
+                        to="/"
                         className="w-full text-center py-2 rounded-lg text-sm
                text-zinc-300 hover:bg-zinc-800 transition"
                     >

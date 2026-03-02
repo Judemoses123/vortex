@@ -32,7 +32,7 @@ const Home: FC = () => {
         params.tags = selectedTag;
       }
 
-      const res = await api.get("/videos", { params });
+      const res = await api.get("/recommendations", { params });
       setVideos(res.data);
     } catch (err) {
       console.error("Failed to fetch videos", err);
@@ -64,7 +64,7 @@ const Home: FC = () => {
       )}
 
       {/* VIDEO FEED */}
-      <section className="px-6">
+      <section className="px-4 md:px-6">
         <div className="flex items-center gap-4 mb-4">
           <h2 className="text-zinc-200 text-2xl font-semibold capitalize">
             {selectedTag === "All"

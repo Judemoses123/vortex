@@ -1,4 +1,4 @@
-import { FC, useEffect, useState } from "react";
+import { FC, useEffect, useRef, useState } from "react";
 import { NavLink, useNavigate, useNavigation } from "react-router-dom";
 import VideoCallIcon from "@mui/icons-material/VideoCall";
 import SearchIcon from "@mui/icons-material/Search";
@@ -12,6 +12,8 @@ import { logout } from "../../store/Reducers/AuthReducer";
 import api from "../../utils/api";
 import getUserDetails from "../../store/AsyncThunk/getUserDetails";
 import { AppDispatch } from "../../store/store";
+
+
 
 
 const Navbar: FC = () => {
@@ -32,6 +34,8 @@ const Navbar: FC = () => {
   }
 
   const [open, setOpen] = useState(false);
+
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState("");
   const [suggestions, setSuggestions] = useState<any[]>([]);
@@ -70,6 +74,28 @@ const Navbar: FC = () => {
     }, 300);
   };
 
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
   useEffect(() => {
     dispatch(getUserDetails());
   }, [dispatch]);
@@ -77,7 +103,7 @@ const Navbar: FC = () => {
   return (
     <nav className="flex justify-between px-4 py-3 items-center sticky mx-4 md:mx-6 my-4 rounded-xl top-4 backdrop-blur-2xl border border-zinc-800/25 bg-zinc-500/10 z-50">
       <NavLink to={"/"} className="flex items-center flex-row gap-2">
-        <div className="bg-gradient-to-br from-[#ff8566]  to-[#b870db] rounded-xl h-10 w-10 flex items-center justify-center hover:rotate-180 transition-transform duration-300">
+        <div className="md:hidden bg-gradient-to-br from-[#ff8566]  to-[#b870db] rounded-xl h-10 w-10 flex items-center justify-center hover:rotate-180 transition-transform duration-300">
           <span className="font-bold">V</span>
         </div>
         <div className="hidden md:flex items-center text-xl font-[revert] font-bold bg-gradient-to-br from-[#ff8566] via-[#ff8566] to-[#b870db] bg-clip-text text-transparent ">Vortex</div>
@@ -126,93 +152,114 @@ const Navbar: FC = () => {
         )}
 
       </div>
-      <div className="flex items-center gap-4">
-
-        <div className="aspect-square flex md:hidden justify-center bg-gradient-to-br from-[#ff8566]  to-[#b870db] rounded-xl h-10 w-10 items-center">
+      <div className={`flex items-stretch ${isSearchOpen ? "gap-0 flex-grow" : "gap-4"} md:gap-4 justify-between`}>
+        {isSearchOpen && (
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => handleSearchInput(e.target.value)}
+            onFocus={() => setShowSuggestions(true)}
+            onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                setShowSuggestions(false);
+                navigate(`/videos?search=${encodeURIComponent(searchQuery)}`);
+              }
+            }}
+            placeholder="Search videos…"
+            className="ml-4 md:ml-0 md:hidden text-sm px-4 py-2 rounded-xl w-full text-zinc-100 focus:outline focus:outline-[#ff856680] shadow-sm bg-transparent backdrop-blur-md"
+          />
+        )}
+        <div onClick={() => {
+          if (!isSearchOpen) {
+            setIsSearchOpen(true)
+          }
+          else {
+            navigate(`/videos?search=${encodeURIComponent(searchQuery)}`);
+            setIsSearchOpen(false);
+          }
+        }} className="aspect-square ml-4 flex md:hidden justify-center bg-gradient-to-br from-[#ff8566]  to-[#b870db] rounded-xl h-10 w-10 items-center">
           <Search />
         </div>
-        <NavLink to={isLoggedIn ? "/upload" : "/accounts"}>
-          <div className="aspect-square flex justify-center bg-gradient-to-br from-[#ff8566]  to-[#b870db] rounded-xl h-10 w-10 items-center">
+        <NavLink to={isLoggedIn ? "/upload" : "/accounts?redirect=/upload"} className={`${isSearchOpen ? "hidden md:flex" : ""}`}>
+          <div className={`aspect-square flex justify-center bg-gradient-to-br from-[#ff8566]  to-[#b870db] rounded-xl h-10 w-10 items-center`}>
             <Plus />
           </div>
         </NavLink>
-        {/* <NavLink to={"/notifications"}>
-          <div className="p-2 rounded-lg backdrop-blur-lg h-10 w-10 flex items-center justify-center">
-            <BellDot className="text-zinc-400" />
-          </div>
-        </NavLink> */}
-        <div className="relative group">
+        <div className="relative" ref={dropdownRef}>
           {isLoggedIn ? (
             <button
-              className="group"
-              onClick={() => setOpen(!open)}
+              onClick={() => setOpen((prev) => !prev)}
+              className={`focus:outline-none ${isSearchOpen ? "hidden md:flex" : ""}`}
             >
-              <div className="aspect-square flex justify-center bg-gradient-to-br from-[#ff8566]  to-[#b870db] rounded-xl h-10 w-10 items-center overflow-hidden p-0.5">
+              <div className="aspect-square flex justify-center bg-gradient-to-br from-[#ff8566] to-[#b870db] rounded-xl h-10 w-10 items-center overflow-hidden p-[1px] hover:ring-offset-zinc-950 hover:ring-[#ff8566]/50 transition-all">
                 <img
-                  src={channelPictureUrl || "https://www.gravatar.com/avatar/00000000000000000000000000000000?d=mp&f=y"}
+                  src={channelPictureUrl || "/image/placeholder.png"}
                   alt="User profile"
                   className="h-full w-full object-cover rounded-xl"
                 />
               </div>
             </button>
-          ) : <NavLink to={"/accounts"}>
-            <div className="p-2 rounded-lg backdrop-blur-lg h-10 w-10 flex items-center justify-center">
-              <User2 className="text-zinc-400" />
-            </div>
-          </NavLink>}
+          ) : (
+            <NavLink to="/accounts" className={`${isSearchOpen ? "hidden md:flex" : ""}`}>
+              <div className="p-2 rounded-lg backdrop-blur-lg h-10 w-10 flex items-center justify-center hover:bg-zinc-800 transition">
+                <User2 className="text-zinc-400" />
+              </div>
+            </NavLink>
+          )}
+
+          {/* Dropdown */}
           <div
             className={`
-    absolute right-0 top-full pt-3 w-52 rounded-xl
-    bg-zinc-900/95 backdrop-blur-xl border border-zinc-800 shadow-2xl
-
-    opacity-0 scale-95 translate-y-1 pointer-events-none
-    group-hover:opacity-100 group-hover:scale-100 group-hover:translate-y-0 group-hover:pointer-events-auto
-
-    ${open ? "opacity-100 scale-100 translate-y-0 pointer-events-auto" : ""}
-
-    transition-all duration-200 ease-out
-  `}
+      absolute right-0 top-full mt-3 w-56 rounded-2xl 
+      bg-zinc-900/95 backdrop-blur-2xl border border-zinc-700 shadow-2xl z-[60]
+      transition-all duration-200 ease-out origin-top-right
+      ${open ? "opacity-100 scale-100 translate-y-0 pointer-events-auto" : "opacity-0 scale-95 translate-y-2 pointer-events-none"}
+    `}
           >
-
-
             {isLoggedIn ? (
               <>
                 <NavLink
                   to="/me"
-                  className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:bg-zinc-800/70"
+                  className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:bg-zinc-800 rounded-t-2xl"
+                  onClick={() => setOpen(false)}
                 >
                   <User size={16} />
                   My Profile
                 </NavLink>
 
-                <NavLink
+                {/* <NavLink
                   to="/studio"
-                  className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:bg-zinc-800/70"
+                  className="flex items-center gap-3 px-4 py-3 text-sm text-zinc-300 hover:bg-zinc-800"
+                  onClick={() => setOpen(false)}
                 >
                   <LayoutDashboard size={16} />
                   Studio
-                </NavLink>
+                </NavLink> */}
 
-                <div className="h-px bg-zinc-800 mx-3" />
+                <div className="h-px bg-zinc-800 mx-3 my-1" />
 
                 <button
-                  className="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-400 hover:bg-zinc-800/70"
-                  onClick={handleLogout}
+                  onClick={() => {
+                    handleLogout();
+                    setOpen(false);
+                  }}
+                  className="w-full flex items-center gap-3 px-4 py-3 text-sm text-red-400 hover:bg-zinc-800 rounded-b-2xl"
                 >
                   <LogOut size={16} />
                   Sign out
                 </button>
               </>
             ) : (
-              <>
-                <NavLink
-                  to="/accounts"
-                  className="block px-4 py-3 text-sm text-zinc-300 hover:bg-zinc-800/70"
-                >
-                  Sign in
-                </NavLink>
-              </>
-            )}</div>
+              <NavLink
+                to="/accounts"
+                className="block px-4 py-3 text-sm text-zinc-300 hover:bg-zinc-800 rounded-xl"
+                onClick={() => setOpen(false)}
+              >
+                Sign in
+              </NavLink>
+            )}
+          </div>
         </div>
       </div>
     </nav >

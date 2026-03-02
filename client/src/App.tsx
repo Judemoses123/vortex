@@ -13,11 +13,25 @@ import MainLayout from "./layouts/MainLayout";
 import MyProfile from "./pages/Me";
 import Videos from "./pages/Videos";
 import You from "./pages/You";
+import { Toaster } from "sonner";
+import NextTopLoader from "nextjs-toploader";
 
 const App = () => {
   return (
     <Provider store={store}>
+      <Toaster
+        position="bottom-right"
+        toastOptions={{
+          style: {
+            background: "#111111",
+            color: "#ff8566",
+            border: "1px solid #ff8566",
+          },
+          duration: 1500,
+        }}
+      />
       <BrowserRouter>
+        <NextTopLoader color="#ff8566" height={2} />
         <Routes>
 
           <Route element={<MainLayout />}>

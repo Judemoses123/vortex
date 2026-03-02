@@ -14,6 +14,7 @@ const Accounts: FC = () => {
     const [password, setPassword] = useState("");
     const [isLoading, setIsLoading] = useState(false);
 
+    const redirect = new URLSearchParams(window.location.search).get("redirect") || "/";
 
     const navigate = useNavigate()
 
@@ -21,6 +22,7 @@ const Accounts: FC = () => {
     const dispatch = useDispatch<AppDispatch>();
 
     const submitForm = async () => {
+        setIsLoading(true)
         if (mode == "login") {
             const loginData = {
                 emailId: emailId,
@@ -29,7 +31,7 @@ const Accounts: FC = () => {
             console.log(loginData);
             const loginResponse = await dispatch(loginAsync(loginData));
             if (loginResponse.payload) {
-                navigate("/");
+                navigate(redirect);  // ← Redirect after successful login
             }
         }
         else if (mode == "signup") {
@@ -41,10 +43,11 @@ const Accounts: FC = () => {
             console.log(signupData)
             const signupResponse = await dispatch(signupAsync(signupData));
             if (signupResponse.payload) {
-                navigate("/");
+                navigate(redirect);  // ← Redirect after successful signup
             }
             console.log(signupResponse);
         }
+        setIsLoading(false);
     }
 
     return (
@@ -84,8 +87,11 @@ const Accounts: FC = () => {
                 {/* Logo */}
                 <Link to="/" className="flex items-center justify-center gap-3 mb-8">
                     <div className="relative">
-                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#ff8566] via-[#ff8566] to-[#b870db] flex items-center justify-center">
+                        {/* <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-[#ff8566] via-[#ff8566] to-[#b870db] flex items-center justify-center">
                             <Play className="w-6 h-6 text-white fill-white" />
+                        </div> */}
+                        <div className="bg-gradient-to-br from-[#ff8566]  to-[#b870db] rounded-xl h-12 w-12 flex items-center justify-center hover:rotate-180 transition-transform duration-300">
+                            <span className="font-bold text-lg">V</span>
                         </div>
                         <div className="absolute inset-0 rounded-xl bg-gradient-to-br from-[#ff8566] via-[#ff8566] to-[#b870db] blur-lg opacity-40" />
                     </div>
@@ -178,13 +184,13 @@ const Accounts: FC = () => {
                             />
                         </div>
 
-                        {mode === "login" && (
+                        {/* {mode === "login" && (
                             <div className="text-right">
                                 <button className="text-sm text-white/50 hover:text-white transition">
                                     Forgot password?
                                 </button>
                             </div>
-                        )}
+                        )} */}
 
                         <motion.button
                             whileHover={{ scale: 1.02 }}
@@ -222,7 +228,7 @@ const Accounts: FC = () => {
                     </div>
 
                     {/* Social */}
-                    <div className="grid grid-cols-2 gap-3">
+                    {/* <div className="grid grid-cols-2 gap-3">
                         {["Google", "GitHub"].map((p) => (
                             <button
                                 key={p}
@@ -231,7 +237,7 @@ const Accounts: FC = () => {
                                 {p}
                             </button>
                         ))}
-                    </div>
+                    </div> */}
 
                     {/* Toggle */}
                     <div className="mt-6 text-center">

@@ -1,7 +1,8 @@
 import axios, { AxiosError, AxiosInstance, AxiosResponse } from "axios";
 
 const api: AxiosInstance = axios.create({
-  baseURL: "http://3.109.101.228:8080/api",
+  baseURL: "https://vortex-videos.duckdns.org/api",
+  // baseURL: "http://localhost:8080/api",
   withCredentials: true,
   // Remove the global Content-Type header
 });

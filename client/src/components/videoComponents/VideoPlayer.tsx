@@ -14,6 +14,8 @@ import {
     SkipForward,
     Check,
 } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Close } from "@mui/icons-material";
 
 /* =========================
    TYPES
@@ -29,6 +31,12 @@ interface VideoPlayerProps {
     onPause?: () => void;
     onEnded?: () => void;
     onTimeUpdate?: (currentTime: number) => void;
+    upNext?: {
+        videoTitle: string;
+        thumbnailUrl: string;
+        id: string;
+        videoDuration: number;
+    } | null;
 }
 
 /* =========================
@@ -46,6 +54,7 @@ const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
         onPause,
         onEnded,
         onTimeUpdate,
+        upNext,
     }, externalRef) => {
 
         const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -71,6 +80,9 @@ const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
         const [showQualityModal, setShowQualityModal] = useState(false);
 
         const [isFullscreen, setIsFullscreen] = useState(false);
+
+        const [isUpNextCancelled, setIsUpNextCancelled] = useState(false);
+        const navigate = useNavigate();
 
         /* =========================
            HLS
@@ -144,6 +156,21 @@ const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
             document.addEventListener("fullscreenchange", handler);
             return () => document.removeEventListener("fullscreenchange", handler);
         }, []);
+
+        useEffect(() => {
+            const isEnding = duration > 0 && currentTime > duration - 12;
+
+            // AUTO-RESET: If they seek back, allow the Up Next to show again later
+            if (currentTime < duration - 15) {
+                setIsUpNextCancelled(false);
+            }
+
+            if (isEnding && upNext && !isUpNextCancelled) {
+                if (currentTime >= duration - 0.2) {
+                    navigate(`/watch/${upNext.id}`);
+                }
+            }
+        }, [currentTime, duration, upNext, isUpNextCancelled, navigate]);
 
         /* =========================
            HELPERS
@@ -334,6 +361,88 @@ const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
                 // }}
                 />
 
+                {/* UP NEXT - Shows only in the last 10 seconds */}
+                {/* UP NEXT - Professional & Responsive */}
+
+                {/* UP NEXT - Non-disruptive, Elegant Overlay */}
+                <AnimatePresence>
+                    {upNext && duration > 0 && currentTime > duration - 12 && !isUpNextCancelled && (
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.9, y: 20 }}
+                            animate={{ opacity: 1, scale: 1, y: 0 }}
+                            exit={{ opacity: 0, scale: 0.9, y: 20 }}
+                            // Mobile: Bottom Center | Desktop: Bottom Right
+                            className="absolute bottom-20 md:bottom-24 right-4 left-4 md:left-auto md:w-[380px] z-[60] pointer-events-none"
+                        >
+                            <div className="bg-zinc-900/90 backdrop-blur-2xl border border-white/10 rounded-2xl shadow-2xl pointer-events-auto p-3 overflow-hidden">
+                                <div className="flex items-center gap-4">
+                                    {/* Thumbnail with Circular Progress */}
+                                    <div className="relative flex-shrink-0 w-24 md:w-28 aspect-video rounded-lg overflow-hidden group">
+                                        <img
+                                            src={upNext.thumbnailUrl}
+                                            alt={upNext.videoTitle}
+                                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                                        />
+                                        <div className="absolute inset-0 bg-black/40 flex items-center justify-center">
+                                            {/* SVG Timer Ring */}
+                                            <svg className="w-10 h-10 transform -rotate-90">
+                                                <circle
+                                                    cx="20" cy="20" r="18"
+                                                    stroke="white" strokeWidth="2" fill="transparent"
+                                                    strokeOpacity="0.2"
+                                                />
+                                                <motion.circle
+                                                    cx="20" cy="20" r="18"
+                                                    stroke="white" strokeWidth="2" fill="transparent"
+                                                    strokeDasharray="113.1"
+                                                    initial={{ strokeDashoffset: 113.1 }}
+                                                    animate={{ strokeDashoffset: 0 }}
+                                                    transition={{ duration: 12, ease: "linear" }}
+                                                />
+                                            </svg>
+                                            <Play size={14} className="absolute text-white fill-current" />
+                                        </div>
+                                    </div>
+
+                                    {/* Content */}
+                                    <div className="flex-1 min-w-0 pr-2">
+                                        <p className="text-[10px] font-bold text-orange-500 uppercase tracking-widest mb-1">
+                                            Up Next
+                                        </p>
+                                        <h4 className="text-white text-sm font-medium line-clamp-1 mb-2">
+                                            {upNext.videoTitle}
+                                        </h4>
+
+                                        <div className="flex items-center gap-3">
+                                            <button
+                                                onClick={() => navigate(`/watch/${upNext.id}`)}
+                                                className="text-xs bg-white text-black font-bold px-4 py-1.5 rounded-full hover:bg-orange-500 hover:text-white transition-colors"
+                                            >
+                                                Play Now
+                                            </button>
+                                            <button
+                                                onClick={() => setIsUpNextCancelled(true)}
+                                                className="text-white/50 hover:text-white text-[11px] font-medium transition-colors"
+                                            >
+                                                Dismiss
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    {/* Simple Close X for Android convenience */}
+                                    <button
+                                        onClick={() => setIsUpNextCancelled(true)}
+                                        className="absolute top-2 right-2 md:hidden p-2 text-white/40"
+                                    >
+                                        <Close />
+                                    </button>
+                                </div>
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
+
+
                 {/* CENTER PLAY */}
                 <AnimatePresence>
                     {!playing && showControls && (
@@ -341,7 +450,7 @@ const VideoPlayer = forwardRef<HTMLVideoElement, VideoPlayerProps>(
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             exit={{ opacity: 0 }}
-                            className="absolute inset-0 flex items-center justify-center"
+                            className="absolute inset-0 flex items-center justify-center z-50"
                         >
                             <button
                                 onClick={togglePlay}
