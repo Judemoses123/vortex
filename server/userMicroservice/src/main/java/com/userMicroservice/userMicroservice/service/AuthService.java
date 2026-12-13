@@ -67,7 +67,9 @@ public class AuthService {
         response.put("name", user.getName());
         response.put("emailId", user.getEmailId());
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .header(HttpHeaders.SET_COOKIE, tokenCookie(token, 7 * 24 * 60 * 60).toString())
+                .body(response);
     }
 
     // ========================
@@ -99,14 +101,30 @@ public class AuthService {
         response.put("name", user.getName());
         response.put("emailId", user.getEmailId());
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, tokenCookie(token, 7 * 24 * 60 * 60).toString())
+                .body(response);
     }
 
     public ResponseEntity<Map<String, Object>> logout() {
         Map<String, Object> response = new HashMap<>();
         response.put("status", "success");
-        response.put("message", "Client should now clear LocalStorage");
-        return ResponseEntity.ok(response);
+        response.put("message", "Logged out");
+        return ResponseEntity.ok()
+                .header(HttpHeaders.SET_COOKIE, tokenCookie("", 0).toString())
+                .body(response);
+    }
+
+    // the other services read the token from this cookie (@CookieValue("token")).
+    // client and api are on the same domain now, so Lax is enough
+    private ResponseCookie tokenCookie(String token, long maxAgeSeconds) {
+        return ResponseCookie.from("token", token)
+                .httpOnly(true)
+                .secure(true)
+                .path("/")
+                .sameSite("Lax")
+                .maxAge(maxAgeSeconds)
+                .build();
     }
 
 
