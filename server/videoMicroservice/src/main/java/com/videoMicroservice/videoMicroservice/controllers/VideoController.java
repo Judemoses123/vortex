@@ -164,6 +164,13 @@ public class VideoController {
         System.out.println("✅ Progress updated for video " + videoId + ": " + finalPercentage + "%");
     }
 
+    @PostMapping("/{videoId}/duration")
+    public void updateDuration(@PathVariable("videoId") Long videoId, @RequestBody VideoDurationUpdate request) {
+        Video video = videoRepository.findById(videoId).orElseThrow(() -> new RuntimeException("Video not found"));
+        video.setVideoDuration(request.getVideoDuration());
+        videoRepository.save(video);
+    }
+
     @PostMapping("/resolution/initiate")
     public void initiateVideoResolution(@RequestBody VideoResolutionDto dto) {
         videoResolutionRepository.findByVideoIdAndResolution(dto.getVideoId(), dto.getResolution()).orElseGet(() -> {
@@ -247,6 +254,7 @@ public class VideoController {
 
         response.setViewCount(video.getViewCount());
         response.setUploadedAt(video.getUploadedAt());
+        response.setVideoDuration(video.getVideoDuration());
 
         response.setAvailableResolutions(resolutions);
         response.setDefaultQuality("AUTO");
@@ -363,6 +371,7 @@ public class VideoController {
             dto.setUserId(video.getUserId());
             dto.setChannelName(video.getChannelName());
             dto.setChannelPictureUrl(video.getChannelPictureUrl());
+            dto.setVideoDuration(video.getVideoDuration());
             return dto;
         }).toList();
     }
@@ -387,6 +396,7 @@ public class VideoController {
                     dto.setUserId(video.getUserId());
                     dto.setChannelName(video.getChannelName());
                     dto.setChannelPictureUrl(video.getChannelPictureUrl());
+                    dto.setVideoDuration(video.getVideoDuration());
                     return dto;
                 }).toList();
     }

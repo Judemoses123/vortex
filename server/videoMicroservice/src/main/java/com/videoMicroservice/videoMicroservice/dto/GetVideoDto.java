@@ -18,4 +18,6 @@ public class GetVideoDto {
     private Long userId;
     private String channelName;
     private String channelPictureUrl;
+
+    private Long videoDuration;
 }

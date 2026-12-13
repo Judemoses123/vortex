@@ -23,6 +23,12 @@ const EditProfileModal: FC<EditProfileModalProps> = ({
     const [avatarFile, setAvatarFile] = useState<File | null>(null);
     const [saving, setSaving] = useState(false);
 
+    const [showPassword, setShowPassword] = useState(false);
+    const [currentPassword, setCurrentPassword] = useState("");
+    const [newPassword, setNewPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [changingPassword, setChangingPassword] = useState(false);
+
     const dispatch = useDispatch();
 
     const handleAvatarSelect = (file: File) => {
@@ -56,6 +62,35 @@ const EditProfileModal: FC<EditProfileModalProps> = ({
             setSaving(false);
         }
     };
+
+    const handlePasswordChange = async (e: React.FormEvent) => {
+        e.preventDefault();
+
+        if (newPassword.length < 8) {
+            toast.error("New password must be at least 8 characters");
+            return;
+        }
+        if (newPassword !== confirmPassword) {
+            toast.error("Passwords don't match");
+            return;
+        }
+
+        setChangingPassword(true);
+        try {
+            await api.put("/auth/password", { currentPassword, newPassword });
+            toast.success("Password changed");
+            setCurrentPassword("");
+            setNewPassword("");
+            setConfirmPassword("");
+            setShowPassword(false);
+        } catch (err: any) {
+            toast.error(err.response?.data?.message || "Could not change password");
+        } finally {
+            setChangingPassword(false);
+        }
+    };
+
+    const passwordInput = "bg-zinc-800/70 border border-zinc-700 rounded-xl px-4 py-2 text-zinc-200 focus:outline-none focus:border-[#ff8566]";
 
     return (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center">
@@ -152,6 +187,65 @@ const EditProfileModal: FC<EditProfileModalProps> = ({
                         </button>
                     </div>
                 </form>
+
+                {/* Password */}
+                <div className="mt-6 pt-4 border-t border-zinc-800">
+                    {!showPassword ? (
+                        <button
+                            type="button"
+                            onClick={() => setShowPassword(true)}
+                            className="text-sm text-zinc-400 hover:text-zinc-200"
+                        >
+                            Change password
+                        </button>
+                    ) : (
+                        <form onSubmit={handlePasswordChange} className="flex flex-col gap-3">
+                            <input
+                                type="password"
+                                value={currentPassword}
+                                onChange={(e) => setCurrentPassword(e.target.value)}
+                                className={passwordInput}
+                                placeholder="Current password"
+                                autoComplete="current-password"
+                                required
+                            />
+                            <input
+                                type="password"
+                                value={newPassword}
+                                onChange={(e) => setNewPassword(e.target.value)}
+                                className={passwordInput}
+                                placeholder="New password (8+ characters)"
+                                autoComplete="new-password"
+                                required
+                            />
+                            <input
+                                type="password"
+                                value={confirmPassword}
+                                onChange={(e) => setConfirmPassword(e.target.value)}
+                                className={passwordInput}
+                                placeholder="Confirm new password"
+                                autoComplete="new-password"
+                                required
+                            />
+                            <div className="flex justify-end gap-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowPassword(false)}
+                                    className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 hover:bg-zinc-700"
+                                >
+                                    Cancel
+                                </button>
+                                <button
+                                    type="submit"
+                                    disabled={changingPassword}
+                                    className="px-5 py-2 rounded-xl bg-zinc-200 text-black font-semibold disabled:opacity-60"
+                                >
+                                    {changingPassword ? "Changing…" : "Change password"}
+                                </button>
+                            </div>
+                        </form>
+                    )}
+                </div>
             </div>
         </div>
     );

@@ -23,6 +23,7 @@ public class WatchVideoDto {
 
     private Long viewCount;
     private LocalDateTime uploadedAt;
+    private Long videoDuration;
 
     private List<Integer> availableResolutions;
     private String defaultQuality; // "AUTO"

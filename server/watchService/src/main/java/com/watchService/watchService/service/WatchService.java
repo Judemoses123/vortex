@@ -56,6 +56,7 @@ public class WatchService {
         response.setChannelPictureUrl(video.getChannelPictureUrl());
         response.setViewCount(video.getViewCount());
         response.setUploadedAt(video.getUploadedAt());
+        response.setVideoDuration(video.getVideoDuration());
         response.setAvailableResolutions(video.getAvailableResolutions());
         response.setDefaultQuality(video.getDefaultQuality());
 
@@ -96,6 +97,14 @@ public class WatchService {
             session.setLastUpdatedAt(LocalDateTime.now());
         }
 
+        // needed for the % watched and the view / completion checks
+        if (session.getVideoDuration() == null) {
+            Optional<Video> v = videoRepository.findById(videoId);
+            if (v.isPresent()) {
+                session.setVideoDuration(v.get().getVideoDuration());
+            }
+        }
+
         watchSessionRepository.save(session);
 
         WatchSessionDto w = new WatchSessionDto();
@@ -119,17 +128,16 @@ public class WatchService {
         Long incoming = request.getLastWatchedSecond();
         Long previous = session.getLastWatchedSecond();
 
-        if (incoming == null || incoming <= previous) {
+        if (incoming == null || incoming < 0) {
             return;
         }
 
+        // only forward playback counts as watched time (max 10s per update so seeking ahead doesn't count),
+        // but the position is always saved so resume works after rewinding too
         long delta = incoming - previous;
-
-        if (delta > 10) {
-            delta = 10;
+        if (delta > 0) {
+            session.setWatchedSeconds(session.getWatchedSeconds() + Math.min(delta, 10));
         }
-
-        session.setWatchedSeconds(session.getWatchedSeconds() + delta);
 
         session.setLastWatchedSecond(incoming);
         session.setLastUpdatedAt(LocalDateTime.now());
@@ -275,8 +283,10 @@ public class WatchService {
                     dto.setViewCount(v.getViewCount());
                     dto.setUploadedAt(v.getUploadedAt());
 
+                    Long duration = session.getVideoDuration() != null ? session.getVideoDuration() : v.getVideoDuration();
+
                     dto.setLastWatchedSecond(session.getLastWatchedSecond());
-                    dto.setVideoDuration(session.getVideoDuration());
+                    dto.setVideoDuration(duration);
 
                     dto.setUserId(v.getUserId());
                     dto.setChannelName(v.getChannelName());
@@ -284,10 +294,10 @@ public class WatchService {
                             v.getChannelPictureUrl()
                     );
 
-                    if (session.getVideoDuration() != null && session.getVideoDuration() > 0) {
+                    if (duration != null && duration > 0) {
                         dto.setProgressPercent(
                                 (session.getLastWatchedSecond() * 100.0)
-                                        / session.getVideoDuration()
+                                        / duration
                         );
                     } else {
                         dto.setProgressPercent(0);

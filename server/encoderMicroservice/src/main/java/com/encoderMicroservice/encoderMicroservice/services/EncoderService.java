@@ -2,6 +2,7 @@ package com.encoderMicroservice.encoderMicroservice.services;
 
 import com.encoderMicroservice.encoderMicroservice.client.VideoClient;
 import com.encoderMicroservice.encoderMicroservice.dto.VideoProgressUpdate;
+import com.encoderMicroservice.encoderMicroservice.dto.VideoDurationUpdate;
 import com.encoderMicroservice.encoderMicroservice.dto.VideoSplitRequest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -183,6 +184,14 @@ public class EncoderService {
         if (meta == null || meta.get("height") == null) {
             cleanup(inputDir);
             return false;
+        }
+
+        // ffprobe gives seconds like "125.458333", the player and cards only need whole seconds
+        try {
+            long duration = Math.round(Double.parseDouble(meta.get("duration")));
+            videoClient.updateDuration(videoId, new VideoDurationUpdate(duration));
+        } catch (Exception e) {
+            System.out.println("Could not save duration for video " + videoId + ": " + e.getMessage());
         }
 
         int srcHeight = Integer.parseInt(meta.get("height").trim());

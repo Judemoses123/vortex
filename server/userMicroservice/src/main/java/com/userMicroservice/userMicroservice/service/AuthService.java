@@ -1,5 +1,6 @@
 package com.userMicroservice.userMicroservice.service;
 
+import com.userMicroservice.userMicroservice.dto.ChangePasswordRequest;
 import com.userMicroservice.userMicroservice.dto.UserDto;
 import com.userMicroservice.userMicroservice.entity.User;
 import com.userMicroservice.userMicroservice.repositories.UserRepository;
@@ -127,6 +128,42 @@ public class AuthService {
                 .build();
     }
 
+
+    // ========================
+    // CHANGE PASSWORD
+    // ========================
+    public ResponseEntity<Map<String, Object>> changePassword(String token, ChangePasswordRequest request) {
+        Map<String, Object> response = new HashMap<>();
+
+        User user;
+        try {
+            user = userRepository.findById(jwtTokenUtil.getUser(token).getUserId()).orElseThrow();
+        } catch (Exception e) {
+            response.put("status", "failed");
+            response.put("message", "Invalid or expired session");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+        }
+
+        if (request.getCurrentPassword() == null || !BcryptUtil.verify(request.getCurrentPassword(), user.getPassword())) {
+            response.put("status", "failed");
+            response.put("message", "Current password is incorrect");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(response);
+        }
+
+        String newPassword = request.getNewPassword();
+        if (newPassword == null || newPassword.length() < 8) {
+            response.put("status", "failed");
+            response.put("message", "New password must be at least 8 characters");
+            return ResponseEntity.badRequest().body(response);
+        }
+
+        user.setPassword(BcryptUtil.hashPassword(newPassword));
+        userRepository.save(user);
+
+        response.put("status", "success");
+        response.put("message", "Password changed");
+        return ResponseEntity.ok(response);
+    }
 
     // ========================
     // GET USER

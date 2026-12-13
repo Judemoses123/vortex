@@ -80,6 +80,9 @@ public class Video {
     @Column(name = "upload_percentage")
     private Integer uploadPercentage = 0;
 
+    // seconds
+    private Long videoDuration;
+
     @PrePersist
     void onCreate() {
         uploadedAt = LocalDateTime.now();

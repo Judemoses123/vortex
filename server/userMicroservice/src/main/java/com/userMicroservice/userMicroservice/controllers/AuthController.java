@@ -1,5 +1,6 @@
 package com.userMicroservice.userMicroservice.controllers;
 
+import com.userMicroservice.userMicroservice.dto.ChangePasswordRequest;
 import com.userMicroservice.userMicroservice.dto.UserDto;
 import com.userMicroservice.userMicroservice.service.AuthService;
 import org.springframework.http.MediaType;
@@ -59,6 +60,17 @@ public class AuthController {
             @RequestPart(value = "name", required = false) String name
     ) {
         return authService.updateUser(token, channelPicture, name);
+    }
+
+    // ========================
+    // CHANGE PASSWORD
+    // ========================
+    @PutMapping("/password")
+    public ResponseEntity<?> changePassword(
+            @CookieValue("token") String token,
+            @RequestBody ChangePasswordRequest request
+    ) {
+        return authService.changePassword(token, request);
     }
 
     @GetMapping("/user/{userId}")

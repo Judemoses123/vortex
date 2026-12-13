@@ -59,6 +59,11 @@ const Watch: FC = () => {
 
   const [sessionId, setSessionId] = useState<string | null>(null);
 
+  // the interval and the cleanup run with old closures, so they read the session from here
+  const sessionIdRef = useRef<string | null>(null);
+  // last known position, the player ref is already gone when the page unmounts
+  const lastTimeRef = useRef<number | null>(null);
+
   const hasResumedRef = useRef(false);
 
   const progressIntervalRef = useRef<number | null>(null);
@@ -111,6 +116,7 @@ const Watch: FC = () => {
       });
       const { sessionId, lastWatchedSecond } = res.data;
 
+      sessionIdRef.current = sessionId;
       setSessionId(sessionId);
       setResumeAt(lastWatchedSecond > 0 ? lastWatchedSecond : null);
     } catch (err) {
@@ -120,16 +126,15 @@ const Watch: FC = () => {
 
 
   const updateProgress = async () => {
-    console.log("Updating progress...");
-    console.log("Session ID:", sessionId);
-    console.log("Player Ref:", playerRef.current);
-    if (!playerRef.current || !sessionId) return;
+    const id = sessionIdRef.current;
+    if (!playerRef.current || !id) return;
 
     const currentTime = Math.floor(playerRef.current.currentTime);
+    lastTimeRef.current = currentTime;
 
     try {
       await api.patch(
-        `/watch/session/${sessionId}/progress`,
+        `/watch/session/${id}/progress`,
         { lastWatchedSecond: currentTime }
       );
     } catch (err) {
@@ -137,19 +142,34 @@ const Watch: FC = () => {
     }
   };
 
+  // when leaving the page (or closing the tab) axios can get cancelled, keepalive lets the request finish
+  const saveProgressOnLeave = () => {
+    const id = sessionIdRef.current;
+    const time = playerRef.current ? Math.floor(playerRef.current.currentTime) : lastTimeRef.current;
+    if (!id || time == null) return;
+
+    fetch(`${api.defaults.baseURL}/watch/session/${id}/progress`, {
+      method: "PATCH",
+      keepalive: true,
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lastWatchedSecond: time }),
+    }).catch(() => { });
+  };
+
   const startProgressTracking = () => {
-    console.log("Starting progress tracking...");
-    console.log(progressIntervalRef)
     if (progressIntervalRef.current) return;
 
+    // keep the position every second, send it every 5
+    let ticks = 0;
     progressIntervalRef.current = window.setInterval(() => {
-      updateProgress();
-    }, 5000);
+      if (playerRef.current) lastTimeRef.current = Math.floor(playerRef.current.currentTime);
+      ticks += 1;
+      if (ticks % 5 === 0) updateProgress();
+    }, 1000);
   };
 
   const stopProgressTracking = () => {
-    console.log("Stopping progress tracking...");
-    console.log(progressIntervalRef);
     if (progressIntervalRef.current) {
       clearInterval(progressIntervalRef.current);
       progressIntervalRef.current = null;
@@ -211,12 +231,19 @@ const Watch: FC = () => {
   }, [videoId]);
 
 
+  // save where we were when switching to another video or leaving the page
   useEffect(() => {
     return () => {
-      if (sessionId) {
-        updateProgress();
-      }
+      stopProgressTracking();
+      saveProgressOnLeave();
+      sessionIdRef.current = null;
+      lastTimeRef.current = null;
     };
+  }, [videoId]);
+
+  useEffect(() => {
+    window.addEventListener("pagehide", saveProgressOnLeave);
+    return () => window.removeEventListener("pagehide", saveProgressOnLeave);
   }, []);
 
   useEffect(() => {
@@ -285,6 +312,7 @@ const Watch: FC = () => {
         {/* Player */}
         <div className="w-full aspect-video rounded-lg overflow-hidden">
           <VideoPlayer
+            key={video.videoId}
             ref={playerRef}
             src={video.hlsUrl}
             availableResolutions={video.availableResolutions}
@@ -292,7 +320,7 @@ const Watch: FC = () => {
             autoPlay
             resumeAt={resumeAt}
             onPlay={() => {
-              if (!sessionId) return;
+              // autoplay can start before the resume call returns, updateProgress waits for the session
               startProgressTracking();
             }}
             onPause={() => {
@@ -302,8 +330,10 @@ const Watch: FC = () => {
             onEnded={async () => {
               stopProgressTracking();
               await updateProgress();
-              if (sessionId) {
-                await api.post(`/watch/session/${sessionId}/complete`);
+              const id = sessionIdRef.current;
+              if (id) {
+                await api.post(`/watch/session/${id}/complete`);
+                sessionIdRef.current = null;
                 setSessionId(null);
               }
             }}

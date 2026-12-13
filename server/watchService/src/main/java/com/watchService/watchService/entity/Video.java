@@ -26,6 +26,7 @@ public class Video {
     private Long userId;
     private String channelName;
     private String channelPictureUrl;
+    private Long videoDuration;
 
     // no setters
 }

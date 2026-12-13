@@ -1,6 +1,7 @@
 package com.encoderMicroservice.encoderMicroservice.client;
 
 import com.encoderMicroservice.encoderMicroservice.dto.VideoProgressUpdate;
+import com.encoderMicroservice.encoderMicroservice.dto.VideoDurationUpdate;
 import com.encoderMicroservice.encoderMicroservice.dto.VideoResolutionDto;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,6 +13,11 @@ public interface VideoClient {
 
     @PostMapping("/resolution/initiate")
     VideoResolutionDto initiateVideoResolution(VideoResolutionDto videoResolution);
+
+    @PostMapping("/{videoId}/duration")
+    Void updateDuration(
+            @PathVariable("videoId") Long videoId,
+            @RequestBody VideoDurationUpdate request);
 
     @PostMapping("/{videoId}/status")
     Void uploadProgressStatus(
