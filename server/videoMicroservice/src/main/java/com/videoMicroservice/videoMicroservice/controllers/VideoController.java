@@ -11,6 +11,7 @@ import com.videoMicroservice.videoMicroservice.services.KafkaService;
 import jakarta.transaction.Transactional;
 import org.apache.kafka.common.errors.ResourceNotFoundException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -364,6 +365,30 @@ public class VideoController {
             dto.setChannelPictureUrl(video.getChannelPictureUrl());
             return dto;
         }).toList();
+    }
+
+    @GetMapping("/latest")
+    public List<GetVideoDto> getLatestVideos(@RequestParam(required = false) String tag,
+                                             @RequestParam(required = false) Long exclude,
+                                             @RequestParam(defaultValue = "40") int limit) {
+        String normalized = (tag == null || tag.isBlank() || tag.equalsIgnoreCase("All")) ? null : normalizeTag(tag);
+        int size = Math.min(Math.max(limit, 1), 100);
+
+        return videoRepository.findLatest(normalized, PageRequest.of(0, size + 1)).stream()
+                .filter(video -> exclude == null || !video.getId().equals(exclude))
+                .limit(size)
+                .map(video -> {
+                    GetVideoDto dto = new GetVideoDto();
+                    dto.setId(video.getId());
+                    dto.setVideoTitle(video.getTitle());
+                    dto.setThumbnailUrl(video.getThumbnailUrl());
+                    dto.setViewCount(video.getViewCount());
+                    dto.setUploadedAt(video.getUploadedAt());
+                    dto.setUserId(video.getUserId());
+                    dto.setChannelName(video.getChannelName());
+                    dto.setChannelPictureUrl(video.getChannelPictureUrl());
+                    return dto;
+                }).toList();
     }
 
     @GetMapping("/tags")

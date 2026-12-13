@@ -29,10 +29,11 @@ const Home: FC = () => {
       const params: any = {};
 
       if (selectedTag !== "All") {
-        params.tags = selectedTag;
+        params.tag = selectedTag;
       }
 
-      const res = await api.get("/recommendations", { params });
+      // newest videos for now, recommendations come back once they're reworked
+      const res = await api.get("/videos/latest", { params });
       setVideos(res.data);
     } catch (err) {
       console.error("Failed to fetch videos", err);
@@ -68,7 +69,7 @@ const Home: FC = () => {
         <div className="flex items-center gap-4 mb-4">
           <h2 className="text-zinc-200 text-2xl font-semibold capitalize">
             {selectedTag === "All"
-              ? "Recommended for you"
+              ? "Latest"
               : `${selectedTag}`}
           </h2>
           <div className="flex-1 h-px bg-zinc-800" />

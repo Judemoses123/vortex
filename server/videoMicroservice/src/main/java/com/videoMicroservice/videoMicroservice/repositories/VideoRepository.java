@@ -1,6 +1,7 @@
 package com.videoMicroservice.videoMicroservice.repositories;
 
 import com.videoMicroservice.videoMicroservice.entities.Video;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -23,5 +24,17 @@ public interface VideoRepository extends JpaRepository<Video, Long> {
     );
 
     List<Video> findTop10ByTitleContainingIgnoreCase(String title);
+
+    // newest public videos that finished processing, optionally with one tag
+    @Query("""
+            SELECT DISTINCT v
+            FROM Video v
+            LEFT JOIN v.tags t
+            WHERE v.uploadStatus = 'READY'
+            AND v.visibility = 'PUBLIC'
+            AND (:tag IS NULL OR t.name = :tag)
+            ORDER BY v.uploadedAt DESC
+            """)
+    List<Video> findLatest(@Param("tag") String tag, Pageable pageable);
 
 }

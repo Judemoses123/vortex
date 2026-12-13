@@ -158,19 +158,14 @@ const Watch: FC = () => {
 
   const fetchUpNext = async (tag?: string) => {
     try {
-      let res;
-
-      if (!tag || tag === "All") {
-        res = await api.get(`/recommendations/${videoId}`);
-      } else {
-        res = await api.get("/recommendations", {
-          params: {
-            tags: tag,
-            exclude: videoId,
-            limit: 20,
-          },
-        });
-      }
+      // latest videos for now, recommendations come back once they're reworked
+      const res = await api.get("/videos/latest", {
+        params: {
+          tag: tag && tag !== "All" ? tag : undefined,
+          exclude: videoId,
+          limit: 20,
+        },
+      });
 
       setRecommendations(res.data);
     } catch (err) {
@@ -449,7 +444,7 @@ const Watch: FC = () => {
         />
         <div className="flex items-center gap-4 mx-2 md:mx-4 my-4">
           <h2 className="text-zinc-200 text-lg font-semibold">
-            Up Next
+            Latest
           </h2>
           <div className="flex-1 h-px bg-zinc-800" />
         </div>
