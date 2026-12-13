@@ -10,6 +10,7 @@ import com.videoMicroservice.videoMicroservice.repositories.VideoResolutionRepos
 import com.videoMicroservice.videoMicroservice.services.KafkaService;
 import jakarta.transaction.Transactional;
 import org.apache.kafka.common.errors.ResourceNotFoundException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -34,6 +35,10 @@ public class VideoController {
     private final TagRepository tagRepository;
     private final KafkaService kafkaService;
     private final S3Client s3Client;
+
+    // where videos and thumbnails are served from (was CloudFront)
+    @Value("${MEDIA_URL}")
+    private String mediaUrl;
 
     public VideoController(VideoRepository videoRepository, KafkaService kafkaService, VideoResolutionRepository videoResolutionRepository, S3Client s3Client, TagRepository tagRepository) {
         this.videoRepository = videoRepository;
@@ -222,8 +227,7 @@ public class VideoController {
             throw new IllegalStateException("Video is not ready for playback");
         }
 
-        String cloudFrontBaseUrl = "https://d3bf5hxirreilw.cloudfront.net";
-        String hlsMasterUrl = cloudFrontBaseUrl + "/videos/" + video.getId() + "/hls/master.m3u8";
+        String hlsMasterUrl = mediaUrl + "/videos/" + video.getId() + "/hls/master.m3u8";
 
         List<Integer> resolutions = videoResolutionRepository.findByVideoIdAndStatusOrderByResolutionDesc(videoId, VideoResolution.Status.DONE).stream().map(VideoResolution::getResolution).toList();
 
@@ -327,8 +331,7 @@ public class VideoController {
 
             s3Client.putObject(PutObjectRequest.builder().bucket("newtube-videos").key(s3Key).contentType(file.getContentType()).cacheControl("public, max-age=31536000").build(), software.amazon.awssdk.core.sync.RequestBody.fromBytes(file.getBytes()));
 
-            // CloudFront URL
-            String thumbnailUrl = "https://d3bf5hxirreilw.cloudfront.net/" + s3Key;
+            String thumbnailUrl = mediaUrl + "/" + s3Key;
 
             video.setThumbnailUrl(thumbnailUrl);
             video.setUpdatedAt(LocalDateTime.now());

@@ -24,19 +24,28 @@ public class UploadService {
     private final UserClient userClient;
     private final VideoClient videoClient;
     private final S3Client s3Client;
+    private final S3Presigner s3Presigner;
     private final String bucketName = "newtube-videos";
+    // the server has limited disk, so keep uploads reasonable
+    private static final long MAX_FILE_SIZE = 1024L * 1024 * 1024; // 1 GB
 
     public UploadService(UploadSessionRepository uploadSessionRepository,
                          UserClient userClient,
                          VideoClient videoClient,
-                         S3Client s3Client) {
+                         S3Client s3Client,
+                         S3Presigner s3Presigner) {
         this.uploadSessionRepository = uploadSessionRepository;
         this.userClient = userClient;
         this.videoClient = videoClient;
         this.s3Client = s3Client;
+        this.s3Presigner = s3Presigner;
     }
 
     public ResponseEntity<?> createUploadSession(UploadSessionDto uploadSession, String token) {
+        if (uploadSession.getFileSize() == null || uploadSession.getFileSize() <= 0 || uploadSession.getFileSize() > MAX_FILE_SIZE) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Videos can be up to 1 GB"));
+        }
+
         // Step 1: Validate & get user
         UserDto user = userClient.getCurrentUser(token);
 
@@ -77,7 +86,6 @@ public class UploadService {
         int partSize = 10 * 1024 * 1024; // 10 MB
         int totalParts = (int) Math.ceil((double) uploadSession.getFileSize() / partSize);
 
-        S3Presigner presigner = S3Presigner.create();
         List<String> presignedUrls = new ArrayList<>();
 
         for (int i = 1; i <= totalParts; i++) {
@@ -88,7 +96,7 @@ public class UploadService {
                     .partNumber(i)
                     .build();
 
-            PresignedUploadPartRequest presignedRequest = presigner.presignUploadPart(r -> r
+            PresignedUploadPartRequest presignedRequest = s3Presigner.presignUploadPart(r -> r
                     .signatureDuration(Duration.ofHours(1))
                     .uploadPartRequest(uploadPartRequest)
             );

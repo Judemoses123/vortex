@@ -5,6 +5,7 @@ import com.userMicroservice.userMicroservice.entity.User;
 import com.userMicroservice.userMicroservice.repositories.UserRepository;
 import com.userMicroservice.userMicroservice.utils.BcryptUtil;
 import com.userMicroservice.userMicroservice.utils.JwtTokenUtil;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -24,6 +25,9 @@ public class AuthService {
     private final UserRepository userRepository;
     private final JwtTokenUtil jwtTokenUtil;
     private final S3Client s3Client;
+
+    @Value("${MEDIA_URL}")
+    private String mediaUrl;
 
     public AuthService(UserRepository userRepository,
                        JwtTokenUtil jwtTokenUtil,
@@ -163,7 +167,7 @@ public class AuthService {
                         software.amazon.awssdk.core.sync.RequestBody.fromBytes(channelPicture.getBytes())
                 );
 
-                user.setChannelPictureUrl("https://d3bf5hxirreilw.cloudfront.net/" + s3Key);
+                user.setChannelPictureUrl(mediaUrl + "/" + s3Key);
             }
 
             if (name != null && !name.isBlank()) {
