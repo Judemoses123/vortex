@@ -1,0 +1,27 @@
+# Caddy site for the Oracle server. Copy into the gateway's sites/ folder and reload Caddy.
+vortex-videos.duckdns.org {
+	encode zstd gzip
+
+	# api -> spring cloud gateway
+	handle /api/* {
+		reverse_proxy gateway-service:8080
+	}
+
+	# videos, thumbnails and the presigned upload urls -> storage (path style, bucket first)
+	handle /newtube-videos/* {
+		request_body {
+			max_size 12MB
+		}
+		reverse_proxy vortex-storage:8333
+	}
+
+	# everything else is the react app
+	handle {
+		reverse_proxy vortex-client:80
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+}

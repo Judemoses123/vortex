@@ -1,0 +1,135 @@
+# Running on the Oracle server (ARM, shared with other projects behind one Caddy).
+# Builds every service from source, adds SeaweedFS for storage and the client, and keeps
+# everything off the public ports. Caddy is the only way in.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.oracle.yml up -d --build
+
+x-java: &java
+  ports: !reset []
+  environment:
+    JAVA_TOOL_OPTIONS: "-Xmx256m -XX:+UseSerialGC"
+  deploy:
+    resources:
+      limits: { cpus: "1.0", memory: 512M }
+
+services:
+  mysql:
+    ports: !reset []
+
+  adminer:
+    profiles: [ tools ]
+
+  eureka-service:
+    <<: *java
+    build: ./eureka-service
+    image: vortex/eureka-service
+
+  gateway-service:
+    <<: *java
+    build: ./gatewayMicroservice
+    image: vortex/gateway-service
+    networks: [ newtube-net, web ]
+
+  # user, upload, watch and recommendation let hibernate update the shared database,
+  # so they wait until video-service has run its flyway migrations. Otherwise they create
+  # tables like tags first in their own shape and the migration skips them.
+  user-service:
+    <<: *java
+    build: ./userMicroservice
+    image: vortex/user-service
+    depends_on:
+      video-service: { condition: service_healthy }
+
+  upload-service:
+    <<: *java
+    build: ./uploadMicroservice
+    image: vortex/upload-service
+    depends_on:
+      storage-init: { condition: service_completed_successfully }
+      video-service: { condition: service_healthy }
+
+  video-service:
+    <<: *java
+    image: vortex/video-service
+    healthcheck:
+      test: [ "CMD-SHELL", "bash -c 'echo > /dev/tcp/localhost/8080'" ]
+      interval: 10s
+      start_period: 60s
+      retries: 30
+
+  # ffmpeg runs in these two, so they get more room
+  encoder-service:
+    <<: *java
+    build: ./encoderMicroservice
+    image: vortex/encoder-service
+    deploy:
+      resources:
+        limits: { cpus: "2.0", memory: 1G }
+
+  splitter-service:
+    <<: *java
+    build: ./splitterMicroservice
+    image: vortex/splitter-service
+    deploy:
+      resources:
+        limits: { cpus: "2.0", memory: 1G }
+
+  watch-service:
+    <<: *java
+    build: ./watchService
+    image: vortex/watch-service
+    depends_on:
+      video-service: { condition: service_healthy }
+
+  recommendation-service:
+    <<: *java
+    build: ./recommendationService
+    image: vortex/recommendation-service
+    depends_on:
+      video-service: { condition: service_healthy }
+
+  # S3 compatible storage (SeaweedFS), replaces AWS S3
+  storage:
+    image: chrislusf/seaweedfs
+    container_name: vortex-storage
+    restart: always
+    env_file: [ .env.dev ]
+    entrypoint: [ "/bin/sh", "/start.sh" ]
+    volumes:
+      - ./storage/start.sh:/start.sh:ro
+      - storagedata:/data
+    networks: [ newtube-net, web ]
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 512M }
+
+  # creates the bucket once
+  storage-init:
+    image: amazon/aws-cli
+    depends_on: [ storage ]
+    env_file: [ .env.dev ]
+    networks: [ newtube-net ]
+    entrypoint: [ "/bin/sh", "-c" ]
+    command: >
+      "for i in $$(seq 1 40); do
+         aws --endpoint-url http://vortex-storage:8333 s3api head-bucket --bucket newtube-videos 2>/dev/null && exit 0;
+         aws --endpoint-url http://vortex-storage:8333 s3 mb s3://newtube-videos && exit 0;
+         sleep 3;
+       done; exit 1"
+
+  client:
+    build: ../client
+    image: vortex/client
+    container_name: vortex-client
+    restart: always
+    networks: [ web ]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M }
+
+volumes:
+  storagedata:
+
+networks:
+  web:
+    external: true
