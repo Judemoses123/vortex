@@ -1,0 +1,21 @@
+# env files hold passwords and keys, only the example is committed
+.env
+.env.*
+!.env.example
+
+# logs and crash dumps
+*.log
+replay_pid*
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# build output
+target/
+build/
+node_modules/
+
+# local test uploads
+uploads/
