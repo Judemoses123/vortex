@@ -19,6 +19,19 @@ services:
   adminer:
     profiles: [ tools ]
 
+  # the base file is sized for a small VPS; kafka got OOM killed at 400M under real uploads
+  zookeeper:
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M }
+
+  kafka:
+    environment:
+      KAFKA_HEAP_OPTS: "-Xmx512M -Xms256M"
+    deploy:
+      resources:
+        limits: { cpus: "1.0", memory: 1G }
+
   eureka-service:
     <<: *java
     build: ./eureka-service
